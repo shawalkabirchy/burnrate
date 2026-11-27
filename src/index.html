@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Burnrate</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="card">
+      <!-- Compact pill -->
+      <section class="pill" aria-label="Claude usage summary">
+        <div class="ring none" id="pill-ring" title="5-hour window">
+          <svg viewBox="0 0 44 44" aria-hidden="true">
+            <circle class="track" cx="22" cy="22" r="18" />
+            <circle class="arc" id="pill-arc" cx="22" cy="22" r="18" />
+          </svg>
+          <span id="pill-pct">–</span>
+        </div>
+        <div class="pill-main">
+          <div class="pill-title">5-hour <span class="muted" id="pill-reset"></span></div>
+          <div class="pill-forecast none" id="pill-forecast">Loading…</div>
+        </div>
+        <div class="pill-week none" id="pill-week-box" title="Weekly limit">
+          <span class="label">Week</span>
+          <span class="num" id="pill-week">–</span>
+          <div class="mini-bar"><div id="pill-week-bar"></div></div>
+        </div>
+        <button class="icon-btn" id="expand" title="Details" aria-label="Show details">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" /></svg>
+        </button>
+      </section>
+
+      <!-- Expanded panel -->
+      <section class="panel" aria-label="Claude usage details">
+        <header class="panel-head">
+          <div class="brand"><span class="dot"></span>Burnrate <span class="plan" id="plan" hidden></span></div>
+          <div class="actions">
+            <button class="icon-btn" id="refresh" title="Refresh now" aria-label="Refresh now">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3" /></svg>
+            </button>
+            <button class="icon-btn" id="collapse" title="Collapse" aria-label="Collapse">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+            </button>
+            <button class="icon-btn" id="hide" title="Hide to tray" aria-label="Hide to tray">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="notice" id="notice" hidden></div>
+
+        <article class="limit none" id="five">
+          <div class="limit-head"><span class="label">5-hour window</span><span class="muted" id="five-reset"></span></div>
+          <div class="limit-num"><span class="big" id="five-pct">–</span><span class="rate muted" id="five-rate"></span></div>
+          <div class="bar"><div class="proj" id="five-proj"></div><div class="fill" id="five-fill"></div></div>
+          <div class="forecast" id="five-forecast"></div>
+        </article>
+
+        <article class="limit none" id="week">
+          <div class="limit-head"><span class="label">Weekly</span><span class="muted" id="week-reset"></span></div>
+          <div class="limit-num"><span class="big" id="week-pct">–</span><span class="rate muted" id="week-rate"></span></div>
+          <div class="bar"><div class="proj" id="week-proj"></div><div class="fill" id="week-fill"></div></div>
+          <div class="forecast" id="week-forecast"></div>
+          <div class="shares" id="week-shares" title="How this week's usage splits across Claude apps"></div>
+        </article>
+
+        <article class="projects">
+          <div class="projects-head">
+            <span class="label">Projects</span>
+            <div class="tabs" role="tablist">
+              <button role="tab" data-range="five_hour" class="active">5h</button>
+              <button role="tab" data-range="today">Today</button>
+              <button role="tab" data-range="week">Week</button>
+            </div>
+          </div>
+          <ol class="rows" id="rows"></ol>
+          <p class="hint muted" id="rows-empty" hidden></p>
+        </article>
+
+        <footer class="panel-foot muted"><span id="updated"></span><span id="version"></span></footer>
+      </section>
+    </main>
+    <script src="main.js"></script>
+  </body>
+</html>
