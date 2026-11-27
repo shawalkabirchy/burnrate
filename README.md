@@ -11,7 +11,7 @@ Free and open source. No account, no telemetry.
 
 ## Features
 
-- **Live limits**: 5-hour and weekly usage with reset countdowns, refreshed every minute.
+- **Live limits**: 5-hour and weekly usage with reset countdowns, refreshed every few minutes (instantly with the live feed).
 - **Live feed** (optional): turn it on from the tray and your limits update the moment Claude Code replies, straight from Claude Code itself. You also see how full each open session's context window is. Burnrate then only asks Anthropic's usage endpoint every few minutes, as a fallback.
 - **Burn-rate forecast**: shows *"At this pace you'll hit the limit around 3:40 PM"* or *"On pace for 64% by reset"*, with a striped projection on each bar.
 - **Pace coaching**: when you're on track to run out, it tells you how far to slow down (*"Slow to 9%/h to make it to the reset"*). A tick on each bar marks where even pace would be right now.
@@ -41,7 +41,7 @@ Burnrate updates itself: it checks GitHub once a day and offers *Update and rest
 
 | What | Where it comes from | What leaves your PC |
 |---|---|---|
-| Plan limits | The sign-in Claude Code already saved in `~/.claude/.credentials.json`. Only the access token, its expiry and your plan type are read. | A request to `api.anthropic.com/api/oauth/usage` with that token: once a minute, or every 5 minutes with the live feed on. Nothing else. |
+| Plan limits | The sign-in Claude Code already saved in `~/.claude/.credentials.json`. Only the access token, its expiry and your plan type are read. | A request to `api.anthropic.com/api/oauth/usage` with that token: every 3 minutes, or every 5 minutes as a fallback with the live feed on. If Anthropic rate-limits it, Burnrate backs off for up to 15 minutes. Nothing else. |
 | Live feed (off until you turn it on) | Claude Code's statusline: after each reply, Claude Code passes session info to Burnrate's small relay program (`burnrate-statusline.exe`). Only plan limits, context %, the model name and the project folder are kept, in `%APPDATA%\dev.burnrate.widget\live\`. | Nothing |
 | Per-project usage | Claude Code's session logs, `~/.claude/projects/**/*.jsonl`. Only token counts, timestamps, session ids and the project folder are kept. Message content is never stored. | Nothing |
 | Settings, forecast & plan-fit history | `%APPDATA%\dev.burnrate.widget\state.json` | Nothing |

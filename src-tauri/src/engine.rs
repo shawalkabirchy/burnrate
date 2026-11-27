@@ -28,9 +28,9 @@ const MIN: i64 = 60 * 1000;
 const TICK_MAX: Duration = Duration::from_secs(60);
 /// Shortest pause between ticks, however often the live feed or "Refresh" wakes us.
 const TICK_MIN: Duration = Duration::from_secs(5);
-/// How often to ask the usage endpoint without the live feed.
-const API_POLL: Duration = Duration::from_secs(60);
-/// With the live feed on, the endpoint is only a fallback for when Claude Code is idle.
+/// How often to ask the usage endpoint. Anthropic rate-limits it (Claude Code uses it
+/// too), so once a minute is too often. With the live feed on, it's only a fallback.
+const API_POLL: Duration = Duration::from_secs(3 * 60);
 const API_POLL_LIVE: Duration = Duration::from_secs(5 * 60);
 /// While live data flows, still refresh the endpoint-only details (usage split, Opus/Sonnet) now and then.
 const API_DETAILS_EVERY: Duration = Duration::from_secs(15 * 60);
@@ -310,7 +310,7 @@ async fn tick(app: &AppHandle, poll: &mut Poller) -> Duration {
         p.samples.retain(|s| s.t >= now - SAMPLE_KEEP_MS);
 
         let message = if fresh { None } else { poll.message.clone() };
-        let stale_after = if live_on { 7 * MIN } else { 3 * MIN };
+        let stale_after = if live_on { 7 * MIN } else { 5 * MIN };
         let recent = p.last_ok_ms.is_some_and(|t| now - t <= stale_after);
         let status = match (p.last.is_some(), message.is_some()) {
             (false, false) => "loading",
@@ -435,7 +435,8 @@ fn schedule(api: &Api, backoff: &mut u32, live_on: bool) -> (Duration, Option<St
         Api::Unauthorized => (Duration::from_secs(180), Some(EXPIRED.to_owned())),
         Api::RateLimited(retry_after) => {
             *backoff += 1;
-            let secs = retry_after.unwrap_or(0).max(60u64 << (*backoff).min(4)).min(900);
+            // 6, 12, then 15 minutes, or longer if Anthropic asks.
+            let secs = retry_after.unwrap_or(0).max((180u64 << (*backoff).min(3)).min(900));
             let msg = format!(
                 "Anthropic is rate-limiting usage checks. Retrying in {}.",
                 alerts::fmt_duration(secs as i64 * 1000)
