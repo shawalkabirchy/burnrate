@@ -25,7 +25,7 @@ Free and open source. No account, no telemetry.
 
 ## Install
 
-Download the latest installer from the Releases page and run it. It installs for your user only, so it needs no admin rights.
+Download the latest installer from the [Releases page](https://github.com/shawalkabirchy/burnrate/releases/latest) and run it. It installs for your user only, so it needs no admin rights.
 
 The installer isn't code-signed yet, so Windows SmartScreen may say *"Windows protected your PC"*. Click **More info**, then **Run anyway**.
 
