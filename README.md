@@ -31,7 +31,7 @@ Free and open source. No account, no telemetry.
 
 Download the latest installer from the [Releases page](https://github.com/shawalkabirchy/burnrate/releases/latest) and run it. It installs for your user only, so it needs no admin rights.
 
-The installer isn't code-signed yet, so Windows SmartScreen may say *"Windows protected your PC"*. Click **More info**, then **Run anyway**.
+The installer isn't code-signed yet, so Windows SmartScreen may say *"Windows protected your PC"*. Click **More info**, then **Run anyway**. See the [code signing policy](#code-signing-policy).
 
 Right-click the tray icon to turn on **Start with Windows** and the **Live feed from Claude Code**.
 
@@ -120,6 +120,23 @@ Good first issues:
 - Running/waiting state for each open Claude Code session (via Claude Code hooks)
 - macOS and Linux builds (Tauri already supports them; macOS keeps the sign-in in Keychain)
 - Multiple accounts
+
+## Code signing policy
+
+Burnrate has applied for free code signing from SignPath Foundation. Until that is approved, releases are not code-signed (Windows shows them as from an unknown publisher). Once it is:
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+**What gets signed:** only Burnrate's own files (`burnrate.exe`, `burnrate-statusline.exe` and the installer), built by GitHub Actions ([`release.yml`](.github/workflows/release.yml)) from the tagged source in this repository. Nothing built on a personal computer is signed, and no third-party binaries are signed.
+
+**Team roles:**
+
+- Committers and reviewers: [@shawalkabirchy](https://github.com/shawalkabirchy)
+- Approvers: [@shawalkabirchy](https://github.com/shawalkabirchy)
+
+Every signing request is approved by hand for each release. Changes from outside contributors are reviewed before they are merged.
+
+**Privacy:** Burnrate talks to two places only: Anthropic's usage endpoint, to read your plan limits, and this repository's GitHub Releases, to check for updates (which you can turn off). It sends no telemetry and has no account. Details are in [How it works & privacy](#how-it-works--privacy).
 
 ## Disclaimer
 
