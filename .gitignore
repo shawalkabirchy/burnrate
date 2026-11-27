@@ -1,5 +1,7 @@
 node_modules/
 src-tauri/target/
+src-tauri/binaries/
+statusline/target/
 src-tauri/gen/schemas/
 *.log
 .DS_Store

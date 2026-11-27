@@ -1,0 +1,28 @@
+[package]
+name = "burnrate-statusline"
+version = "0.2.0"
+description = "Claude Code statusline relay that feeds Burnrate live limits and context usage."
+edition = "2021"
+license = "MIT"
+
+[lib]
+name = "burnrate_statusline"
+path = "src/lib.rs"
+
+[[bin]]
+name = "burnrate-statusline"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# preserve_order keeps the key order of Claude Code's settings.json when we edit it.
+serde_json = { version = "1", features = ["preserve_order"] }
+chrono = "0.4"
+dirs = "6"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

@@ -47,6 +47,12 @@ function fmtAgo(ms) {
   return `${Math.round(s / 3600)}h ago`;
 }
 
+/** A pace in percent per hour, shown per day for the weekly window: "12%/h", "3.5%/day". */
+function fmtRate(perHour, weekly) {
+  const v = weekly ? perHour * 24 : perHour;
+  return `${v.toFixed(v < 10 ? 1 : 0)}%/${weekly ? 'day' : 'h'}`;
+}
+
 const level = (pct) => (pct >= 85 ? 'hot' : pct >= 60 ? 'warn' : 'ok');
 const isActive = (w) => !!(w && w.reset_ms);
 
@@ -67,7 +73,9 @@ function describe(w, { weekly = false, short = false } = {}) {
       return { text: short ? 'Limit reached' : `Limit reached. Resets ${fmtClock(w.reset_ms)}.`, cls: 'hot' };
     case 'hits_limit':
       return {
-        text: short ? `Limit ~${fmtClock(f.at_ms)}` : `At this pace you'll hit the limit around ${fmtClock(f.at_ms)}.`,
+        text: short
+          ? `Limit ~${fmtClock(f.at_ms)}`
+          : `At this pace you'll hit the limit around ${fmtClock(f.at_ms)}. Slow to ${fmtRate(f.safe_per_hour, weekly)} to make it to the reset.`,
         cls: 'hot',
       };
     case 'safe': {
@@ -105,7 +113,10 @@ function render() {
   renderLimit('five', five, { weekly: false, hasData });
   renderLimit('week', week, { weekly: true, hasData });
   renderShares();
+  renderResumeCta();
+  renderSessions();
   renderProjects();
+  renderPlanFit();
 
   const plan = $('plan');
   plan.hidden = !snap.plan;
@@ -167,8 +178,23 @@ function renderLimit(id, w, { weekly, hasData }) {
     : '';
 
   const rate = w && w.rate_per_hour;
-  $(`${id}-rate`).textContent =
-    rate && rate >= 0.05 ? (weekly ? `+${(rate * 24).toFixed(rate * 24 < 10 ? 1 : 0)}%/day` : `+${rate.toFixed(rate < 10 ? 1 : 0)}%/h`) : '';
+  $(`${id}-rate`).textContent = rate && rate >= 0.05 ? `+${fmtRate(rate, weekly)}` : '';
+
+  // Even-pace marker: where usage would be now if spread evenly across the window.
+  const mark = $(`${id}-pace`);
+  const bar = mark.parentElement;
+  if (isActive(w) && w.start_ms && w.reset_ms > w.start_ms) {
+    const even = Math.min(1, Math.max(0, (Date.now() - w.start_ms) / (w.reset_ms - w.start_ms))) * 100;
+    mark.hidden = false;
+    mark.style.left = `${even}%`;
+    const diff = Math.round(pct - even);
+    bar.title = `Even pace: ${Math.round(even)}% by now. You're ${
+      Math.abs(diff) < 1 ? 'right on pace' : `${Math.abs(diff)}% ${diff > 0 ? 'ahead of' : 'behind'} it`
+    }.`;
+  } else {
+    mark.hidden = true;
+    bar.title = '';
+  }
 
   const fc = $(`${id}-forecast`);
   if (!hasData) {
@@ -221,7 +247,10 @@ function renderProjects() {
     const tok = document.createElement('span');
     tok.className = 'tok';
     tok.textContent = `${fmtTok(r.tokens)} · ${Math.round((r.tokens / total) * 100)}%`;
-    top.append(name, tok);
+    top.append(name);
+    const chip = resumeChip(r);
+    if (chip) top.append(chip);
+    top.append(tok);
 
     const bar = document.createElement('div');
     bar.className = 'row-bar';
@@ -239,6 +268,109 @@ function renderProjects() {
     range === 'five_hour' && !isActive(snap.five_hour)
       ? 'No active 5-hour window.'
       : `No Claude Code activity ${RANGE_TEXT[range]}.`;
+}
+
+// ---------- reopen at reset ----------
+
+const queuedFor = (path) => (snap.resume || []).find((q) => q.path === path);
+
+function queueResume(row) {
+  invoke('queue_resume', { path: row.path, sessionId: row.session_id || null }).catch(console.error);
+}
+
+function cancelResume(path) {
+  invoke('cancel_resume', { path }).catch(console.error);
+}
+
+/** The ↻ chip on a project row: queued shows the time (click to cancel), otherwise shown on hover. */
+function resumeChip(row) {
+  if (!row.path) return null;
+  const q = queuedFor(row.path);
+  if (!q && !snap.resume_reset_ms) return null;
+  const chip = document.createElement('button');
+  chip.className = q ? 'resume-chip queued' : 'resume-chip';
+  if (q) {
+    chip.textContent = `↻ ${fmtClock(q.reset_ms)}`;
+    chip.title = `Reopens this session in a terminal at ${fmtClock(q.reset_ms)}. Click to cancel.`;
+    chip.addEventListener('click', () => cancelResume(row.path));
+  } else {
+    chip.textContent = '↻';
+    chip.title = `Reopen this session in a terminal when your limit resets (${fmtClock(snap.resume_reset_ms)})`;
+    chip.addEventListener('click', () => queueResume(row));
+  }
+  return chip;
+}
+
+/** On the 5-hour card near the limit: one click to reopen your busiest project at the reset. */
+function renderResumeCta() {
+  const box = $('five-resume');
+  const top = ((snap.projects && snap.projects.five_hour) || []).find((r) => r.path);
+  const q = top && queuedFor(top.path);
+  box.replaceChildren();
+  box.hidden = !top || (!q && !snap.resume_reset_ms);
+  if (box.hidden) return;
+  const btn = document.createElement('button');
+  btn.className = 'link-btn';
+  const text = document.createElement('span');
+  if (q) {
+    text.textContent = `↻ ${top.name} reopens at ${fmtClock(q.reset_ms)}.`;
+    btn.textContent = 'Cancel';
+    btn.addEventListener('click', () => cancelResume(top.path));
+  } else {
+    btn.textContent = `↻ Reopen ${top.name} when it resets`;
+    btn.title = `Opens a terminal with this session at ${fmtClock(snap.resume_reset_ms)}. Nothing is sent until you type.`;
+    btn.addEventListener('click', () => queueResume(top));
+  }
+  box.append(...(q ? [text, btn] : [btn]));
+}
+
+// ---------- sessions (live feed) ----------
+
+function renderSessions() {
+  const list = snap.sessions || [];
+  $('sessions').hidden = !snap.live_feed;
+  $('sessions-empty').hidden = list.length > 0;
+  const ol = $('session-rows');
+  ol.replaceChildren();
+  for (const s of list) {
+    const ctx = s.context_pct;
+    const li = document.createElement('li');
+    li.className = 'session';
+    setLevel(li, ctx == null ? 'none' : level(ctx));
+    li.title = [s.path, `Updated ${fmtAgo(s.updated_ms)}`].filter(Boolean).join('\n');
+
+    const top = document.createElement('div');
+    top.className = 'row-top';
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = s.model ? `${s.name} · ${s.model}` : s.name;
+    const pct = document.createElement('span');
+    pct.className = 'tok';
+    pct.textContent = ctx == null ? '–' : `${Math.round(ctx)}%`;
+    top.append(name, pct);
+
+    const bar = document.createElement('div');
+    bar.className = 'row-bar';
+    const fill = document.createElement('div');
+    fill.style.width = `${Math.min(100, ctx || 0)}%`;
+    bar.append(fill);
+
+    li.append(top, bar);
+    ol.append(li);
+  }
+}
+
+const FIT_LEVEL = { upgrade: 'warn', downgrade: 'ok', fits: 'ok' };
+
+function renderPlanFit() {
+  const card = $('fit');
+  const f = snap.plan_fit;
+  card.hidden = !f;
+  if (!f) return;
+  setLevel(card, FIT_LEVEL[f.verdict] || 'none');
+  $('fit-head').textContent = f.headline;
+  $('fit-detail').textContent = f.detail;
+  $('fit-caveat').textContent = f.caveat || '';
 }
 
 // ---------- interactions ----------

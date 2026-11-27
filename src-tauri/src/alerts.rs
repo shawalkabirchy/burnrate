@@ -31,7 +31,7 @@ pub fn evaluate(p: &mut Persisted, key: &str, label: &str, pct: f64, reset_ms: i
         return alert;
     }
 
-    if let Forecast::HitsLimit { at_ms } = fc {
+    if let Forecast::HitsLimit { at_ms, .. } = fc {
         let k = format!("{key}:{reset_ms}:pace");
         let worth_it = if key == "five_hour" { at_ms - now <= 90 * MIN && pct >= 40.0 } else { pct >= 50.0 };
         if worth_it && !p.fired.contains(&k) {

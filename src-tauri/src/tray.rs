@@ -5,24 +5,59 @@ use crate::store::Settings;
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Wry};
 use tauri_plugin_autostart::ManagerExt;
 
 const TRAY_ID: &str = "burnrate";
+
+/// Menu items whose state changes from outside the menu.
+pub struct TrayItems {
+    live: CheckMenuItem<Wry>,
+    update: MenuItem<Wry>,
+    /// A newer version is waiting: the update item installs it instead of checking.
+    update_ready: std::sync::atomic::AtomicBool,
+}
+
+pub fn set_live_checked(app: &AppHandle, on: bool) {
+    if let Some(items) = app.try_state::<TrayItems>() {
+        let _ = items.live.set_checked(on);
+    }
+}
+
+pub fn set_update_available(app: &AppHandle, version: Option<&str>) {
+    if let Some(items) = app.try_state::<TrayItems>() {
+        items.update_ready.store(version.is_some(), std::sync::atomic::Ordering::SeqCst);
+        let _ = items.update.set_text(match version {
+            Some(v) => format!("Update to {v} and restart"),
+            None => "Check for updates".to_owned(),
+        });
+    }
+}
 
 pub fn build(app: &AppHandle, settings: &Settings) -> tauri::Result<()> {
     let toggle = MenuItem::with_id(app, "toggle", "Show / hide widget", true, None::<&str>)?;
     let refresh = MenuItem::with_id(app, "refresh", "Refresh now", true, None::<&str>)?;
     let on_top = CheckMenuItem::with_id(app, "on_top", "Always on top", true, settings.always_on_top, None::<&str>)?;
     let alerts = CheckMenuItem::with_id(app, "alerts", "Limit notifications", true, settings.alerts, None::<&str>)?;
+    let live = CheckMenuItem::with_id(app, "live_feed", "Live feed from Claude Code", true, settings.live_feed, None::<&str>)?;
     let autostart_on = app.autolaunch().is_enabled().unwrap_or(false);
     let autostart = CheckMenuItem::with_id(app, "autostart", "Start with Windows", true, autostart_on, None::<&str>)?;
+    let auto_update = CheckMenuItem::with_id(app, "auto_update", "Check for updates daily", true, settings.check_updates, None::<&str>)?;
+    let update = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Burnrate", true, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&toggle, &refresh, &sep1, &on_top, &alerts, &autostart, &sep2, &quit])?;
+    let sep3 = PredefinedMenuItem::separator(app)?;
+    let menu = Menu::with_items(
+        app,
+        &[&toggle, &refresh, &sep1, &live, &on_top, &alerts, &autostart, &sep2, &auto_update, &update, &sep3, &quit],
+    )?;
+    #[cfg(debug_assertions)]
+    menu.append(&MenuItem::with_id(app, "test_reopen", "Test: reopen top project now", true, None::<&str>)?)?;
+    app.manage(TrayItems { live: live.clone(), update, update_ready: Default::default() });
 
-    let (on_top_item, alerts_item, autostart_item) = (on_top.clone(), alerts.clone(), autostart.clone());
+    let (on_top_item, alerts_item, autostart_item, live_item, auto_update_item) =
+        (on_top.clone(), alerts.clone(), autostart.clone(), live, auto_update.clone());
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(ring_icon(None))
         .tooltip("Burnrate: loading…")
@@ -30,7 +65,24 @@ pub fn build(app: &AppHandle, settings: &Settings) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "toggle" => toggle_window(app),
-            "refresh" => app.state::<Shared>().wake.notify_one(),
+            "refresh" => app.state::<Shared>().refresh_now(),
+            "live_feed" => {
+                let want = live_item.is_checked().unwrap_or(false);
+                let result = if want { crate::feed::enable() } else { crate::feed::disable() };
+                match result {
+                    Ok(()) => {
+                        crate::feed::set_enabled(app, want);
+                        if want {
+                            notify(app, "Live feed is on", "Your limits now update after every Claude Code reply.");
+                        }
+                    }
+                    Err(e) => {
+                        crate::feed::set_enabled(app, !want);
+                        notify(app, "Couldn't change the live feed", &e);
+                    }
+                }
+                app.state::<Shared>().wake.notify_one();
+            }
             "on_top" => {
                 let on = on_top_item.is_checked().unwrap_or(true);
                 if let Some(w) = app.get_webview_window("main") {
@@ -48,6 +100,34 @@ pub fn build(app: &AppHandle, settings: &Settings) -> tauri::Result<()> {
                 let _ = if want { launcher.enable() } else { launcher.disable() };
                 let _ = autostart_item.set_checked(launcher.is_enabled().unwrap_or(false));
             }
+            "auto_update" => {
+                let on = auto_update_item.is_checked().unwrap_or(true);
+                update_settings(app, |s| s.check_updates = on);
+            }
+            "update" => {
+                let ready = app.state::<TrayItems>().update_ready.load(std::sync::atomic::Ordering::SeqCst);
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    if ready {
+                        crate::updates::install(&app).await;
+                    } else {
+                        crate::updates::check(&app, true).await;
+                    }
+                });
+            }
+            #[cfg(debug_assertions)]
+            "test_reopen" => {
+                let snap = app.state::<Shared>().snapshot.lock().unwrap().clone();
+                let projects = snap.projects.five_hour.iter().chain(&snap.projects.today).chain(&snap.projects.week);
+                match projects.into_iter().find(|r| !r.path.is_empty()) {
+                    Some(r) => {
+                        if let Err(e) = crate::resume::launch(std::path::Path::new(&r.path), r.session_id.as_deref()) {
+                            notify(app, "Couldn't reopen", &e.to_string());
+                        }
+                    }
+                    None => notify(app, "Nothing to reopen", "No recent Claude Code project found."),
+                }
+            }
             "quit" => {
                 app.state::<Shared>().persist();
                 app.exit(0);
@@ -61,6 +141,11 @@ pub fn build(app: &AppHandle, settings: &Settings) -> tauri::Result<()> {
         })
         .build(app)?;
     Ok(())
+}
+
+fn notify(app: &AppHandle, title: &str, body: &str) {
+    use tauri_plugin_notification::NotificationExt;
+    let _ = app.notification().builder().title(title).body(body).show();
 }
 
 fn update_settings(app: &AppHandle, f: impl FnOnce(&mut Settings)) {

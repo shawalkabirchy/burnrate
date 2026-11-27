@@ -3,19 +3,25 @@
 mod alerts;
 mod credentials;
 mod engine;
+mod feed;
 mod forecast;
+mod live;
+mod plan_fit;
 mod projects;
+mod resume;
 mod store;
 mod tray;
+mod updates;
 mod usage;
 
 use engine::{Shared, Snapshot};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
-use tauri::{LogicalSize, Manager, PhysicalPosition, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, WebviewWindow, WindowEvent};
 
 /// Logical window sizes. The visible card is inset 6px inside these to leave room for its shadow.
 const PILL: (f64, f64) = (320.0, 72.0);
-const PANEL: (f64, f64) = (344.0, 560.0);
+const PANEL: (f64, f64) = (344.0, 640.0);
 
 #[tauri::command]
 fn get_snapshot(state: tauri::State<'_, Shared>) -> Snapshot {
@@ -24,7 +30,18 @@ fn get_snapshot(state: tauri::State<'_, Shared>) -> Snapshot {
 
 #[tauri::command]
 fn refresh_now(state: tauri::State<'_, Shared>) {
-    state.wake.notify_one();
+    state.refresh_now();
+}
+
+/// Reopen this project's session in a terminal when the limit resets.
+#[tauri::command]
+fn queue_resume(app: AppHandle, path: String, session_id: Option<String>) -> Result<(), String> {
+    engine::set_resume(&app, &path, session_id, true)
+}
+
+#[tauri::command]
+fn cancel_resume(app: AppHandle, path: String) -> Result<(), String> {
+    engine::set_resume(&app, &path, None, false)
 }
 
 #[tauri::command]
@@ -104,8 +121,16 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![get_snapshot, refresh_now, set_expanded, hide_widget])
+        .invoke_handler(tauri::generate_handler![
+            get_snapshot,
+            refresh_now,
+            set_expanded,
+            hide_widget,
+            queue_resume,
+            cancel_resume
+        ])
         .on_window_event(|window, event| match event {
             WindowEvent::CloseRequested { api, .. } => {
                 // Alt+F4 hides to the tray instead of quitting.
@@ -133,6 +158,7 @@ fn main() {
                 snapshot: Mutex::new(Snapshot::loading(settings.expanded)),
                 scanner: Arc::new(Mutex::new(projects::Scanner::default())),
                 wake: tokio::sync::Notify::new(),
+                force_api: AtomicBool::new(false),
                 state_path,
             });
 
@@ -144,8 +170,9 @@ fn main() {
                 let _ = window.show();
             }
 
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(engine::run(handle));
+            tauri::async_runtime::spawn(engine::run(app.handle().clone()));
+            tauri::async_runtime::spawn(engine::watch_live(app.handle().clone()));
+            tauri::async_runtime::spawn(updates::run(app.handle().clone()));
             Ok(())
         })
         .run(tauri::generate_context!())

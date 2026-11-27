@@ -48,21 +48,29 @@
           </div>
         </header>
 
+        <div class="panel-body">
         <div class="notice" id="notice" hidden></div>
 
         <article class="limit none" id="five">
           <div class="limit-head"><span class="label">5-hour window</span><span class="muted" id="five-reset"></span></div>
           <div class="limit-num"><span class="big" id="five-pct">–</span><span class="rate muted" id="five-rate"></span></div>
-          <div class="bar"><div class="proj" id="five-proj"></div><div class="fill" id="five-fill"></div></div>
+          <div class="bar"><div class="proj" id="five-proj"></div><div class="fill" id="five-fill"></div><div class="pace-mark" id="five-pace" hidden></div></div>
           <div class="forecast" id="five-forecast"></div>
+          <div class="resume-cta" id="five-resume" hidden></div>
         </article>
 
         <article class="limit none" id="week">
           <div class="limit-head"><span class="label">Weekly</span><span class="muted" id="week-reset"></span></div>
           <div class="limit-num"><span class="big" id="week-pct">–</span><span class="rate muted" id="week-rate"></span></div>
-          <div class="bar"><div class="proj" id="week-proj"></div><div class="fill" id="week-fill"></div></div>
+          <div class="bar"><div class="proj" id="week-proj"></div><div class="fill" id="week-fill"></div><div class="pace-mark" id="week-pace" hidden></div></div>
           <div class="forecast" id="week-forecast"></div>
           <div class="shares" id="week-shares" title="How this week's usage splits across Claude apps"></div>
+        </article>
+
+        <article class="sessions" id="sessions" hidden>
+          <div class="projects-head"><span class="label">Sessions</span><span class="muted small">context used</span></div>
+          <ol class="rows" id="session-rows"></ol>
+          <p class="hint muted" id="sessions-empty" hidden>Sessions appear here while Claude Code is running.</p>
         </article>
 
         <article class="projects">
@@ -77,6 +85,14 @@
           <ol class="rows" id="rows"></ol>
           <p class="hint muted" id="rows-empty" hidden></p>
         </article>
+
+        <article class="fit none" id="fit" hidden>
+          <div class="label">Plan fit</div>
+          <div class="fit-head" id="fit-head"></div>
+          <div class="fit-detail" id="fit-detail"></div>
+          <div class="fit-caveat muted" id="fit-caveat"></div>
+        </article>
+        </div>
 
         <footer class="panel-foot muted"><span id="updated"></span><span id="version"></span></footer>
       </section>

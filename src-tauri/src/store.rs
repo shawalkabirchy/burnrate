@@ -13,11 +13,15 @@ pub struct Settings {
     pub always_on_top: bool,
     pub expanded: bool,
     pub alerts: bool,
+    /// Limits from Claude Code's statusline after every reply (see `feed.rs`).
+    pub live_feed: bool,
+    /// Look for a new version on GitHub daily (see `updates.rs`).
+    pub check_updates: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { position: None, always_on_top: true, expanded: false, alerts: true }
+        Self { position: None, always_on_top: true, expanded: false, alerts: true, live_feed: false, check_updates: true }
     }
 }
 
@@ -27,6 +31,29 @@ pub struct Sample {
     pub t: i64,
     pub five: Option<f64>,
     pub week: Option<f64>,
+}
+
+/// The peak of one limit window, kept for plan-fit advice.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct WindowRecord {
+    /// `five_hour` or `seven_day`.
+    pub kind: String,
+    /// Canonical reset time; identifies the window.
+    pub reset_ms: i64,
+    pub peak_pct: f64,
+    /// When this window first reached its limit, if it did.
+    pub hit_at_ms: Option<i64>,
+    pub first_seen_ms: i64,
+}
+
+/// A Claude Code session to reopen once a limit resets.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct ResumeItem {
+    /// Project folder to open the terminal in.
+    pub path: String,
+    /// Session to resume; without one, `claude --continue` picks the latest.
+    pub session_id: Option<String>,
+    pub reset_ms: i64,
 }
 
 #[derive(Serialize, Deserialize, Default, Debug)]
@@ -42,6 +69,12 @@ pub struct Persisted {
     /// Canonical reset time per window. The API's `resets_at` jitters by fractions
     /// of a second between calls; this keeps alert keys stable within one window.
     pub resets: HashMap<String, i64>,
+    /// Per-window peaks for the last few weeks (plan-fit advice).
+    pub history: Vec<WindowRecord>,
+    /// Sessions queued to reopen at the next reset.
+    pub resume_queue: Vec<ResumeItem>,
+    /// The newest version we've told the user about.
+    pub notified_update: Option<String>,
 }
 
 impl Persisted {

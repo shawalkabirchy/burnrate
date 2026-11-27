@@ -39,6 +39,8 @@ pub struct ProjectRow {
     pub cache_read: u64,
     /// Number of model responses.
     pub messages: u32,
+    /// The project's most recent Claude Code session, for "Reopen at reset".
+    pub session_id: Option<String>,
 }
 
 #[derive(Default)]
@@ -49,6 +51,8 @@ pub struct Scanner {
     msgs: HashMap<String, Rec>,
     /// Project folder -> the directory Claude Code was launched in.
     names: HashMap<String, String>,
+    /// Project folder -> (timestamp, id) of its latest main session.
+    sessions: HashMap<String, (i64, String)>,
 }
 
 impl Scanner {
@@ -133,6 +137,14 @@ impl Scanner {
         if rec.input + rec.output + rec.cache_write + rec.cache_read == 0 {
             return;
         }
+        // Remember the latest session, skipping subagent (sidechain) transcripts.
+        if let Some(sid) = v.get("sessionId").and_then(Value::as_str) {
+            if v.get("isSidechain").and_then(Value::as_bool) != Some(true)
+                && self.sessions.get(folder).is_none_or(|(t, _)| ts >= *t)
+            {
+                self.sessions.insert(folder.to_owned(), (ts, sid.to_owned()));
+            }
+        }
         let id = msg.get("id").and_then(Value::as_str);
         let req = v.get("requestId").and_then(Value::as_str);
         let key = match (id, req) {
@@ -161,7 +173,8 @@ impl Scanner {
         for r in self.msgs.values().filter(|r| r.ts >= since_ms) {
             let row = by_folder.entry(r.folder.as_str()).or_insert_with(|| {
                 let path = self.names.get(&r.folder).cloned().unwrap_or_else(|| r.folder.clone());
-                ProjectRow { name: display_name(&path), path, ..Default::default() }
+                let session_id = self.sessions.get(&r.folder).map(|(_, id)| id.clone());
+                ProjectRow { name: display_name(&path), path, session_id, ..Default::default() }
             });
             row.input += r.input;
             row.output += r.output;
@@ -210,7 +223,7 @@ fn collect_jsonl(dir: &Path, depth: u32, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn display_name(path: &str) -> String {
+pub fn display_name(path: &str) -> String {
     Path::new(path.trim_end_matches(&['\\', '/'][..]))
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -235,7 +248,7 @@ mod tests {
         let now = parse_ts("2026-11-27T12:00:00Z").unwrap();
         let lines: [&[u8]; 4] = [
             br#"{"type":"user","cwd":"D:\\Code\\my-app","timestamp":"2026-11-27T11:00:00Z"}"#,
-            br#"{"type":"assistant","requestId":"req_1","timestamp":"2026-11-27T11:00:01Z","message":{"id":"msg_1","usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":100,"cache_read_input_tokens":1000}}}"#,
+            br#"{"type":"assistant","sessionId":"s-main","requestId":"req_1","timestamp":"2026-11-27T11:00:01Z","message":{"id":"msg_1","usage":{"input_tokens":10,"output_tokens":5,"cache_creation_input_tokens":100,"cache_read_input_tokens":1000}}}"#,
             br#"{"type":"assistant","requestId":"req_1","timestamp":"2026-11-27T11:00:02Z","message":{"id":"msg_1","usage":{"input_tokens":10,"output_tokens":50,"cache_creation_input_tokens":100,"cache_read_input_tokens":1000}}}"#,
             br#"{"type":"assistant","requestId":"req_0","timestamp":"2026-11-10T11:00:00Z","message":{"id":"msg_0","usage":{"input_tokens":999,"output_tokens":999}}}"#,
         ];
@@ -249,6 +262,7 @@ mod tests {
         assert_eq!(rows[0].output, 50);
         assert_eq!(rows[0].tokens, 10 + 50 + 100);
         assert_eq!(rows[0].cache_read, 1000);
+        assert_eq!(rows[0].session_id.as_deref(), Some("s-main"));
     }
 
     #[test]

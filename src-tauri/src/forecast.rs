@@ -14,7 +14,8 @@ pub enum Forecast {
     /// You'll be at `projected_pct` when the window resets.
     Safe { projected_pct: f64 },
     /// You'll hit 100% at `at_ms`, before the window resets.
-    HitsLimit { at_ms: i64 },
+    /// `safe_per_hour` is the pace (percent per hour) that would just last until the reset.
+    HitsLimit { at_ms: i64, safe_per_hour: f64 },
 }
 
 pub struct Params {
@@ -82,7 +83,8 @@ pub fn forecast(
         (Forecast::Safe { projected_pct: projected }, Some(per_hour))
     } else {
         let at_ms = now + ((100.0 - current) / rate) as i64;
-        (Forecast::HitsLimit { at_ms }, Some(per_hour))
+        let safe_per_hour = (100.0 - current) / (remaining as f64 / 3_600_000.0);
+        (Forecast::HitsLimit { at_ms, safe_per_hour }, Some(per_hour))
     }
 }
 
@@ -117,9 +119,10 @@ mod tests {
         // Window started 60 min ago; 30% -> 40% over the last 30 min = 20%/h.
         let start = NOW - 60 * MIN;
         let (f, rate) = forecast(&ramp(30, 30.0, 40.0), NOW, 40.0, start + 300 * MIN, start, &FIVE_HOUR);
-        let Forecast::HitsLimit { at_ms } = f else { panic!("expected HitsLimit, got {f:?}") };
+        let Forecast::HitsLimit { at_ms, safe_per_hour } = f else { panic!("expected HitsLimit, got {f:?}") };
         assert!((at_ms - (NOW + 180 * MIN)).abs() < 2 * MIN, "60% left at 20%/h = 3h");
         assert!((rate.unwrap() - 20.0).abs() < 0.5);
+        assert!((safe_per_hour - 15.0).abs() < 0.01, "60% left over the 4h until reset = 15%/h");
     }
 
     #[test]
@@ -150,7 +153,7 @@ mod tests {
         // 40% used in the first 60 min = 40%/h; 60% left => 1.5h.
         let start = NOW - 60 * MIN;
         let (f, _) = forecast(&[], NOW, 40.0, start + 300 * MIN, start, &FIVE_HOUR);
-        let Forecast::HitsLimit { at_ms } = f else { panic!("expected HitsLimit, got {f:?}") };
+        let Forecast::HitsLimit { at_ms, .. } = f else { panic!("expected HitsLimit, got {f:?}") };
         assert!((at_ms - (NOW + 90 * MIN)).abs() < MIN);
     }
 

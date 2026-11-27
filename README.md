@@ -12,7 +12,11 @@ Free and open source. No account, no telemetry.
 ## Features
 
 - **Live limits**: 5-hour and weekly usage with reset countdowns, refreshed every minute.
+- **Live feed** (optional): turn it on from the tray and your limits update the moment Claude Code replies, straight from Claude Code itself. You also see how full each open session's context window is. Burnrate then only asks Anthropic's usage endpoint every few minutes, as a fallback.
 - **Burn-rate forecast**: shows *"At this pace you'll hit the limit around 3:40 PM"* or *"On pace for 64% by reset"*, with a striped projection on each bar.
+- **Pace coaching**: when you're on track to run out, it tells you how far to slow down (*"Slow to 9%/h to make it to the reset"*). A tick on each bar marks where even pace would be right now.
+- **Reopen at reset**: hit the limit mid-task? Queue the project, and when the limit resets Burnrate opens a terminal with that Claude Code session ready to continue. It never sends anything on its own.
+- **Plan fit**: after a week of use, it tells you whether your plan fits how you work, for example *"Hit the 5-hour limit 4 times in 14 days: Max 5x would give you room"*, or that a smaller plan would do.
 - **Alerts**: Windows notifications at 80% and 95%, when you're on pace to run out within the hour, and when a limit resets.
 - **Per-project breakdown**: which repos used the most tokens in this 5-hour window, today, or this week (from Claude Code's local logs).
 - **Tray ring**: the tray icon fills up with your 5-hour usage (green → amber → red). Hover it for details.
@@ -29,17 +33,23 @@ Download the latest installer from the [Releases page](https://github.com/shawal
 
 The installer isn't code-signed yet, so Windows SmartScreen may say *"Windows protected your PC"*. Click **More info**, then **Run anyway**.
 
-Right-click the tray icon to turn on **Start with Windows**.
+Right-click the tray icon to turn on **Start with Windows** and the **Live feed from Claude Code**.
+
+Burnrate updates itself: it checks GitHub once a day and offers *Update and restart* in the tray menu. (Version 0.1.0 had no updater, so install 0.2.0 once by hand.)
 
 ## How it works & privacy
 
 | What | Where it comes from | What leaves your PC |
 |---|---|---|
-| Plan limits | The sign-in Claude Code already saved in `~/.claude/.credentials.json`. Only `claudeAiOauth.accessToken` is read. | One request a minute to `api.anthropic.com/api/oauth/usage`, with that token. Nothing else. |
-| Per-project usage | Claude Code's session logs, `~/.claude/projects/**/*.jsonl`. Only token counts, timestamps and the project folder are kept. Message content is never stored. | Nothing |
-| Settings & forecast history | `%APPDATA%\dev.burnrate.widget\state.json` | Nothing |
+| Plan limits | The sign-in Claude Code already saved in `~/.claude/.credentials.json`. Only the access token, its expiry and your plan type are read. | A request to `api.anthropic.com/api/oauth/usage` with that token: once a minute, or every 5 minutes with the live feed on. Nothing else. |
+| Live feed (off until you turn it on) | Claude Code's statusline: after each reply, Claude Code passes session info to Burnrate's small relay program (`burnrate-statusline.exe`). Only plan limits, context %, the model name and the project folder are kept, in `%APPDATA%\dev.burnrate.widget\live\`. | Nothing |
+| Per-project usage | Claude Code's session logs, `~/.claude/projects/**/*.jsonl`. Only token counts, timestamps, session ids and the project folder are kept. Message content is never stored. | Nothing |
+| Settings, forecast & plan-fit history | `%APPDATA%\dev.burnrate.widget\state.json` | Nothing |
+| Updates | Tauri's updater. Installers are signed, and Burnrate only installs updates signed with its own key. | Once a day, a download of `latest.json` from this repo's GitHub Releases. Turn it off with *Check for updates daily* in the tray. |
 
-- Burnrate never writes to Claude Code's files, never logs the token, and makes no other network calls.
+- Burnrate never logs the token and makes no other network calls.
+- It writes to Claude Code's files only when you turn on the live feed, and then only the `statusLine` entry of `~/.claude/settings.json`. It backs the file up first (`settings.json.burnrate-backup`). If you already had a statusline, it keeps showing: Burnrate's relay runs it for you. Turning the live feed off, or uninstalling Burnrate, puts your statusline back. If you change the statusline yourself, Burnrate turns the live feed off instead of overwriting your change.
+- *Reopen at reset* runs `claude --resume <session>` (or `claude --continue`) in the project folder, in a new terminal. It doesn't type or send anything.
 - `CLAUDE_CONFIG_DIR` is respected if you've moved Claude Code's config folder.
 
 ### Why it sometimes says "sign-in expired"
@@ -50,6 +60,8 @@ Burnrate **does not refresh** the access token itself. Refreshing would rotate C
 
 - **5-hour forecast**: a least-squares fit over the last 40 minutes of readings gives your current pace. With less history, it falls back to the average pace since the window opened.
 - **Weekly forecast**: your average pace since the week started. This smooths out the day/night rhythm. It waits until the week is a day old, so one busy morning isn't stretched across seven days.
+- **Pace coaching**: *"Slow to X%/h"* is what's left (100% minus current) divided by the hours until the reset. The even-pace tick sits at the share of the window that has passed.
+- **Plan fit** looks at the last 14 days of windows Burnrate saw (at least 7 days and 5 windows). It suggests a bigger plan if you hit the 5-hour limit 3 or more times or used 90% or more of a week. It suggests a smaller one if even your busiest window would fit in under about 80% of it. It assumes Max 5x and Max 20x give 5x and 20x Pro's limits, so treat it as an estimate.
 - **Project tokens** = input + output + cache writes. Cache reads are excluded because they're huge in Claude Code but cheap; hover a row to see them. Projects only cover Claude Code; claude.ai chats still count toward your plan limits but have no local logs.
 
 ## Build from source
@@ -65,17 +77,31 @@ Then run:
 ```sh
 npm install
 npm run dev     # run the widget (UI changes reload live)
-npm test        # Rust unit tests: forecast, alerts, log parsing, API parsing
+npm test        # Rust unit tests: forecast, alerts, plan fit, log and API parsing, live feed, settings edits
 npm run build   # installer -> src-tauri/target/release/bundle/nsis/
 ```
+
+### Releasing
+
+Releases are built by GitHub Actions (`.github/workflows/release.yml`) and signed for the updater.
+
+1. Once: create the updater signing key with `npx tauri signer generate -w ~/.tauri/burnrate.key`. Put the public key in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`). Add the private key and its password as the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep the key safe: without it, installed copies can't be updated.
+2. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then push a matching tag (`git tag v0.2.0 && git push origin v0.2.0`).
+3. The workflow tests, builds and creates a **draft** release with the installer, its `.sig` and `latest.json`. Write the notes and publish it. Installed copies pick it up within a day.
 
 ### Project layout
 
 ```
 src/                  Widget UI (plain HTML/CSS/JS, no bundler)
+statusline/           The live-feed relay (burnrate-statusline.exe) and settings.json editing
 src-tauri/src/
   main.rs             Window, commands, startup
-  engine.rs           Refresh loop: logs → limits → forecast → alerts → UI
+  engine.rs           Refresh loop: logs → live feed / limits → forecast → alerts → UI
+  feed.rs             Turning the live feed on and off, keeping it connected
+  live.rs             Live-feed records → limits and sessions
+  plan_fit.rs         Window history and plan advice
+  resume.rs           Reopening a session at reset
+  updates.rs          Self-update from GitHub Releases
   usage.rs            Usage endpoint client (lenient parsing)
   credentials.rs      Reads Claude Code's sign-in (read-only)
   forecast.rs         Burn-rate forecast
@@ -91,7 +117,7 @@ Good first issues:
 
 - WSL support (read the sign-in from the WSL home folder)
 - Configurable alert thresholds and refresh interval
-- Live session view: context % and running/waiting state for each open Claude Code session
+- Running/waiting state for each open Claude Code session (via Claude Code hooks)
 - macOS and Linux builds (Tauri already supports them; macOS keeps the sign-in in Keychain)
 - Multiple accounts
 

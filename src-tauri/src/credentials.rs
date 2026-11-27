@@ -1,23 +1,19 @@
 //! Reads the Claude Code sign-in that already exists on this machine.
 //!
-//! Only `claudeAiOauth.accessToken`, `expiresAt` and `subscriptionType` are read.
+//! Only `claudeAiOauth.accessToken`, `expiresAt`, `subscriptionType` and `rateLimitTier` are read.
 //! Nothing is ever written back, logged, or sent anywhere except api.anthropic.com.
 
 use serde_json::Value;
-use std::path::PathBuf;
 
 /// Claude Code's config directory (`CLAUDE_CONFIG_DIR`, or `~/.claude`).
-pub fn claude_dir() -> PathBuf {
-    match std::env::var_os("CLAUDE_CONFIG_DIR") {
-        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-        _ => dirs::home_dir().unwrap_or_default().join(".claude"),
-    }
-}
+pub use burnrate_statusline::claude_dir;
 
 pub struct Creds {
     pub access_token: String,
     pub expires_at_ms: Option<i64>,
     pub plan: Option<String>,
+    /// e.g. `default_claude_max_5x`; tells Max 5x from Max 20x.
+    pub rate_limit_tier: Option<String>,
 }
 
 impl Creds {
@@ -50,5 +46,6 @@ pub fn read() -> Result<Creds, CredError> {
         .to_owned();
     let expires_at_ms = oauth.get("expiresAt").and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)));
     let plan = oauth.get("subscriptionType").and_then(Value::as_str).map(str::to_owned);
-    Ok(Creds { access_token, expires_at_ms, plan })
+    let rate_limit_tier = oauth.get("rateLimitTier").and_then(Value::as_str).map(str::to_owned);
+    Ok(Creds { access_token, expires_at_ms, plan, rate_limit_tier })
 }
