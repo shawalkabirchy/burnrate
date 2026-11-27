@@ -2,7 +2,9 @@
 //! app refuses any installer whose signature doesn't match the key built into it.
 //!
 //! The only network call besides the usage endpoint: a check for `latest.json` on
-//! github.com a minute after start and then daily. It can be turned off from the tray.
+//! github.com an hour after start and then daily. It can be turned off from the tray.
+//! (Not sooner: contacting a download server right after start is a common malware
+//! pattern, and Defender's machine-learning model flagged 0.2.0 and 0.2.1 as a trojan.)
 
 use crate::engine::Shared;
 use std::time::Duration;
@@ -10,7 +12,7 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::{Updater, UpdaterExt};
 
-const FIRST_CHECK: Duration = Duration::from_secs(60);
+const FIRST_CHECK: Duration = Duration::from_secs(3600);
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 3600);
 
 pub async fn run(app: AppHandle) {
