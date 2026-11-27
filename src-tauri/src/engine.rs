@@ -30,8 +30,8 @@ const TICK_MAX: Duration = Duration::from_secs(60);
 const TICK_MIN: Duration = Duration::from_secs(5);
 /// How often to ask the usage endpoint. Anthropic rate-limits it (Claude Code uses it
 /// too), so once a minute is too often. With the live feed on, it's only a fallback.
-const API_POLL: Duration = Duration::from_secs(3 * 60);
-const API_POLL_LIVE: Duration = Duration::from_secs(5 * 60);
+const API_POLL: Duration = Duration::from_secs(5 * 60);
+const API_POLL_LIVE: Duration = Duration::from_secs(10 * 60);
 /// While live data flows, still refresh the endpoint-only details (usage split, Opus/Sonnet) now and then.
 const API_DETAILS_EVERY: Duration = Duration::from_secs(15 * 60);
 /// Never call the endpoint more often than this, even if "Refresh" is clicked repeatedly.
@@ -310,7 +310,7 @@ async fn tick(app: &AppHandle, poll: &mut Poller) -> Duration {
         p.samples.retain(|s| s.t >= now - SAMPLE_KEEP_MS);
 
         let message = if fresh { None } else { poll.message.clone() };
-        let stale_after = if live_on { 7 * MIN } else { 5 * MIN };
+        let stale_after = if live_on { 12 * MIN } else { 7 * MIN };
         let recent = p.last_ok_ms.is_some_and(|t| now - t <= stale_after);
         let status = match (p.last.is_some(), message.is_some()) {
             (false, false) => "loading",
@@ -435,8 +435,8 @@ fn schedule(api: &Api, backoff: &mut u32, live_on: bool) -> (Duration, Option<St
         Api::Unauthorized => (Duration::from_secs(180), Some(EXPIRED.to_owned())),
         Api::RateLimited(retry_after) => {
             *backoff += 1;
-            // 6, 12, then 15 minutes, or longer if Anthropic asks.
-            let secs = retry_after.unwrap_or(0).max((180u64 << (*backoff).min(3)).min(900));
+            // 10, then 20 minutes, or longer if Anthropic asks.
+            let secs = retry_after.unwrap_or(0).max((300u64 << (*backoff).min(2)).min(1200));
             let msg = format!(
                 "Anthropic is rate-limiting usage checks. Retrying in {}.",
                 alerts::fmt_duration(secs as i64 * 1000)
@@ -584,6 +584,19 @@ mod tests {
 
     fn view(pct: f64, reset: i64) -> WindowView {
         WindowView { pct, reset_ms: Some(reset), ..Default::default() }
+    }
+
+    #[test]
+    fn polls_gently_and_backs_off_when_rate_limited() {
+        let mut backoff = 0;
+        assert_eq!(schedule(&Api::RateLimited(None), &mut backoff, false).0.as_secs(), 600);
+        assert_eq!(schedule(&Api::RateLimited(None), &mut backoff, false).0.as_secs(), 1200);
+        assert_eq!(schedule(&Api::RateLimited(None), &mut backoff, false).0.as_secs(), 1200);
+        assert_eq!(schedule(&Api::RateLimited(Some(3600)), &mut backoff, false).0.as_secs(), 3600);
+        let data = Api::Data(Default::default());
+        assert_eq!(schedule(&data, &mut backoff, false).0.as_secs(), 300);
+        assert_eq!(backoff, 0);
+        assert_eq!(schedule(&data, &mut backoff, true).0.as_secs(), 600);
     }
 
     #[test]

@@ -41,7 +41,7 @@ Burnrate updates itself: it checks GitHub once a day and offers *Update and rest
 
 | What | Where it comes from | What leaves your PC |
 |---|---|---|
-| Plan limits | The sign-in Claude Code already saved in `~/.claude/.credentials.json`. Only the access token, its expiry and your plan type are read. | A request to `api.anthropic.com/api/oauth/usage` with that token: every 3 minutes, or every 5 minutes as a fallback with the live feed on. If Anthropic rate-limits it, Burnrate backs off for up to 15 minutes. Nothing else. |
+| Plan limits | The sign-in Claude Code already saved in `~/.claude/.credentials.json`. Only the access token, its expiry and your plan type are read. | A request to `api.anthropic.com/api/oauth/usage` with that token: every 5 minutes, or every 10 minutes as a fallback with the live feed on. If Anthropic rate-limits it, Burnrate backs off for up to 20 minutes. Nothing else. |
 | Live feed (off until you turn it on) | Claude Code's statusline: after each reply, Claude Code passes session info to Burnrate's small relay program (`burnrate-statusline.exe`). Only plan limits, context %, the model name and the project folder are kept, in `%APPDATA%\dev.burnrate.widget\live\`. | Nothing |
 | Per-project usage | Claude Code's session logs, `~/.claude/projects/**/*.jsonl`. Only token counts, timestamps, session ids and the project folder are kept. Message content is never stored. | Nothing |
 | Settings, forecast & plan-fit history | `%APPDATA%\dev.burnrate.widget\state.json` | Nothing |
