@@ -1,6 +1,6 @@
 {
   "_comment": "Paste these from Partner Center > your app > Product management > Product identity, after reserving the name. Empty values build a local test package.",
-  "identityName": "",
-  "publisher": "",
-  "publisherDisplayName": ""
+  "identityName": "shawalkabirchy.BurnrateWidget",
+  "publisher": "CN=3C715C84-4221-4D15-B545-5CD294FF7A89",
+  "publisherDisplayName": "shawalkabirchy"
 }

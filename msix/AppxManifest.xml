@@ -16,7 +16,7 @@
   <Identity Name="{{IDENTITY_NAME}}" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>Burnrate</DisplayName>
+    <DisplayName>Burnrate Widget</DisplayName>
     <PublisherDisplayName>{{PUBLISHER_DISPLAY_NAME}}</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>Claude plan limits on your desktop</Description>
@@ -41,7 +41,7 @@
   <Applications>
     <Application Id="Burnrate" Executable="Burnrate.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="Burnrate"
+        DisplayName="Burnrate Widget"
         Description="Claude plan limits on your desktop"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
@@ -51,7 +51,7 @@
       <Extensions>
         <!-- "Start with Windows" in the tray menu turns this on (src-tauri/src/startup.rs). -->
         <uap5:Extension Category="windows.startupTask">
-          <uap5:StartupTask TaskId="BurnrateStartup" Enabled="false" DisplayName="Burnrate" />
+          <uap5:StartupTask TaskId="BurnrateStartup" Enabled="false" DisplayName="Burnrate Widget" />
         </uap5:Extension>
       </Extensions>
     </Application>

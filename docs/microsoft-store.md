@@ -23,7 +23,7 @@ The release workflow also builds it on every version tag and attaches it to the 
 ## One-time setup in Partner Center
 
 1. **Developer account.** Sign up at https://storedeveloper.microsoft.com as an **individual** developer. It's free. Identity verification can take a day or two.
-2. **Reserve the name.** In Partner Center (https://partner.microsoft.com/dashboard): *Apps and games* > *New product* > *MSIX or PWA app*, and reserve **Burnrate**. If it's taken, try something like *Burnrate for Claude Code*; the display name in `msix/AppxManifest.xml` must then match.
+2. **Reserve the name.** In Partner Center (https://partner.microsoft.com/dashboard): *Apps and games* > *New product* > *MSIX or PWA app*. Burnrate is reserved as **Burnrate Widget** ("Burnrate" was taken). The display names in `msix/AppxManifest.xml` must match the reserved name.
 3. **Copy the identity.** Open the app > *Product management* > *Product identity*, and copy three values into `msix/identity.json`:
    - `Package/Identity/Name` → `identityName`
    - `Package/Identity/Publisher` (starts with `CN=`) → `publisher`
@@ -139,7 +139,7 @@ The test package (built while `msix/identity.json` is empty) isn't signed. To tr
 1. Turn on **Developer Mode**: Settings > System > For developers.
 2. Quit Burnrate if it's running (the installer version and the Store version share settings and the single-instance lock).
 3. In PowerShell: `Add-AppxPackage -Register "<repo>\target\msix\layout\AppxManifest.xml"`
-4. Start **Burnrate** from the Start menu. Check *Start with Windows* and the live feed (`~/.claude/settings.json` should point at `~/AppData/Local/Microsoft/WindowsApps/burnrate-statusline.exe`).
+4. Start **Burnrate Widget** from the Start menu. Check *Start with Windows* and the live feed (`~/.claude/settings.json` should point at `~/AppData/Local/Microsoft/WindowsApps/burnrate-statusline.exe`).
 5. Remove it: `Get-AppxPackage Burnrate.Test | Remove-AppxPackage`
 
 ## Known differences from the installer version
