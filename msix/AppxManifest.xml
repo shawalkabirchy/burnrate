@@ -53,23 +53,12 @@
         <uap5:Extension Category="windows.startupTask">
           <uap5:StartupTask TaskId="BurnrateStartup" Enabled="false" DisplayName="Burnrate Widget" />
         </uap5:Extension>
-      </Extensions>
-    </Application>
-
-    <!--
-      The live feed's relay, which Claude Code runs as its statusline. Programs in a package
-      can't be started from its install folder, so the relay gets an alias that Windows puts
-      in %LOCALAPPDATA%\Microsoft\WindowsApps. No Start menu entry.
-    -->
-    <Application Id="StatuslineRelay" Executable="burnrate-statusline.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements
-        DisplayName="Burnrate statusline relay"
-        Description="Passes Claude Code's statusline to Burnrate"
-        BackgroundColor="transparent"
-        Square150x150Logo="Assets\Square150x150Logo.png"
-        Square44x44Logo="Assets\Square44x44Logo.png"
-        AppListEntry="none" />
-      <Extensions>
+        <!--
+          The live feed's relay, which Claude Code runs as its statusline. Programs in a
+          package can't be started from its install folder, so the relay gets an alias that
+          Windows puts in %LOCALAPPDATA%\Microsoft\WindowsApps. It hangs off this app (the
+          Store doesn't allow a second app without a Start menu entry).
+        -->
         <uap3:Extension Category="windows.appExecutionAlias" Executable="burnrate-statusline.exe" EntryPoint="Windows.FullTrustApplication">
           <uap3:AppExecutionAlias>
             <desktop:ExecutionAlias Alias="burnrate-statusline.exe" />
