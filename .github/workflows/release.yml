@@ -1,6 +1,8 @@
 # Builds a signed release when a version tag (v0.2.0, ...) is pushed.
 # The result is a draft release with the installer, its updater signature and
 # latest.json (what installed copies check for updates). Review and publish it by hand.
+# It also builds the Microsoft Store package (.msix) as a workflow artifact, to upload
+# in Partner Center (docs/microsoft-store.md).
 #
 # Needs two repository secrets: TAURI_SIGNING_PRIVATE_KEY and
 # TAURI_SIGNING_PRIVATE_KEY_PASSWORD (the updater signing key; see README).
@@ -60,3 +62,12 @@ jobs:
           releaseDraft: true
           tauriScript: npx tauri
           args: --config src-tauri/tauri.release.conf.json
+
+      - name: Build the Microsoft Store package
+        run: node scripts/build-msix.mjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: burnrate-${{ github.ref_name }}-msix
+          path: target/msix/*.msix
+          if-no-files-found: error

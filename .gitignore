@@ -5,3 +5,4 @@ statusline/target/
 src-tauri/gen/schemas/
 *.log
 .DS_Store
+/target/

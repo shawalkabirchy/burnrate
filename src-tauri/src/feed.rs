@@ -11,10 +11,26 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
 
 /// The statusline command for the relay installed next to `burnrate.exe`.
+#[cfg(not(feature = "store"))]
 fn relay_command() -> Result<String, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name(RELAY_EXE);
     if !exe.is_file() {
         return Err("The statusline relay is missing from Burnrate's folder. Reinstall Burnrate.".to_owned());
+    }
+    settings::relay_command(&exe, dirs::home_dir().as_deref())
+}
+
+/// The Store build's relay. Programs inside an MSIX package can't be run from their
+/// install folder, so the package gives the relay an app execution alias, which Windows
+/// puts in `%LOCALAPPDATA%\Microsoft\WindowsApps` (see msix/AppxManifest.xml).
+#[cfg(feature = "store")]
+fn relay_command() -> Result<String, String> {
+    let exe = dirs::data_local_dir().unwrap_or_default().join(r"Microsoft\WindowsApps").join(RELAY_EXE);
+    // The alias is a reparse point that can't be opened as a file: check it without following it.
+    if std::fs::symlink_metadata(&exe).is_err() {
+        return Err("The statusline relay's alias is missing. Turn on \"burnrate-statusline.exe\" in \
+                    Settings > Apps > Advanced app settings > App execution aliases."
+            .to_owned());
     }
     settings::relay_command(&exe, dirs::home_dir().as_deref())
 }

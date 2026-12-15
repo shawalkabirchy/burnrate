@@ -6,15 +6,16 @@ use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
-use tauri_plugin_autostart::ManagerExt;
 
 const TRAY_ID: &str = "burnrate";
 
 /// Menu items whose state changes from outside the menu.
 pub struct TrayItems {
     live: CheckMenuItem<Wry>,
+    #[cfg(not(feature = "store"))]
     update: MenuItem<Wry>,
     /// A newer version is waiting: the update item installs it instead of checking.
+    #[cfg(not(feature = "store"))]
     update_ready: std::sync::atomic::AtomicBool,
 }
 
@@ -24,6 +25,7 @@ pub fn set_live_checked(app: &AppHandle, on: bool) {
     }
 }
 
+#[cfg(not(feature = "store"))]
 pub fn set_update_available(app: &AppHandle, version: Option<&str>) {
     if let Some(items) = app.try_state::<TrayItems>() {
         items.update_ready.store(version.is_some(), std::sync::atomic::Ordering::SeqCst);
@@ -40,7 +42,7 @@ pub fn build(app: &AppHandle, settings: &Settings) -> tauri::Result<()> {
     let on_top = CheckMenuItem::with_id(app, "on_top", "Always on top", true, settings.always_on_top, None::<&str>)?;
     let alerts = CheckMenuItem::with_id(app, "alerts", "Limit notifications", true, settings.alerts, None::<&str>)?;
     let live = CheckMenuItem::with_id(app, "live_feed", "Live feed from Claude Code", true, settings.live_feed, None::<&str>)?;
-    let autostart_on = app.autolaunch().is_enabled().unwrap_or(false);
+    let autostart_on = crate::startup::is_enabled(app);
     let autostart = CheckMenuItem::with_id(app, "autostart", "Start with Windows", true, autostart_on, None::<&str>)?;
     let auto_update = CheckMenuItem::with_id(app, "auto_update", "Check for updates daily", true, settings.check_updates, None::<&str>)?;
     let update = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
@@ -48,13 +50,21 @@ pub fn build(app: &AppHandle, settings: &Settings) -> tauri::Result<()> {
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
     let sep3 = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(
-        app,
-        &[&toggle, &refresh, &sep1, &live, &on_top, &alerts, &autostart, &sep2, &auto_update, &update, &sep3, &quit],
-    )?;
+    // The Store build has no update items: the Microsoft Store updates it.
+    let menu = if cfg!(feature = "store") {
+        Menu::with_items(app, &[&toggle, &refresh, &sep1, &live, &on_top, &alerts, &autostart, &sep3, &quit])?
+    } else {
+        Menu::with_items(
+            app,
+            &[&toggle, &refresh, &sep1, &live, &on_top, &alerts, &autostart, &sep2, &auto_update, &update, &sep3, &quit],
+        )?
+    };
     #[cfg(debug_assertions)]
     menu.append(&MenuItem::with_id(app, "test_reopen", "Test: reopen top project now", true, None::<&str>)?)?;
+    #[cfg(not(feature = "store"))]
     app.manage(TrayItems { live: live.clone(), update, update_ready: Default::default() });
+    #[cfg(feature = "store")]
+    app.manage(TrayItems { live: live.clone() });
 
     let (on_top_item, alerts_item, autostart_item, live_item, auto_update_item) =
         (on_top.clone(), alerts.clone(), autostart.clone(), live, auto_update.clone());
@@ -96,14 +106,17 @@ pub fn build(app: &AppHandle, settings: &Settings) -> tauri::Result<()> {
             }
             "autostart" => {
                 let want = autostart_item.is_checked().unwrap_or(false);
-                let launcher = app.autolaunch();
-                let _ = if want { launcher.enable() } else { launcher.disable() };
-                let _ = autostart_item.set_checked(launcher.is_enabled().unwrap_or(false));
+                let (app, item) = (app.clone(), autostart_item.clone());
+                // The Store build waits on Windows here: keep it off the UI thread.
+                std::thread::spawn(move || {
+                    let _ = item.set_checked(crate::startup::set(&app, want));
+                });
             }
             "auto_update" => {
                 let on = auto_update_item.is_checked().unwrap_or(true);
                 update_settings(app, |s| s.check_updates = on);
             }
+            #[cfg(not(feature = "store"))]
             "update" => {
                 let ready = app.state::<TrayItems>().update_ready.load(std::sync::atomic::Ordering::SeqCst);
                 let app = app.clone();

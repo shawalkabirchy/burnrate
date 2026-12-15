@@ -88,11 +88,13 @@ Releases are built by GitHub Actions (`.github/workflows/release.yml`) and signe
 1. Once: create the updater signing key with `npx tauri signer generate -w ~/.tauri/burnrate.key`. Put the public key in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`). Add the private key and its password as the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep the key safe: without it, installed copies can't be updated.
 2. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then push a matching tag (`git tag v0.2.0 && git push origin v0.2.0`).
 3. The workflow tests, builds and creates a **draft** release with the installer, its `.sig` and `latest.json`. Write the notes and publish it. Installed copies pick it up within a day.
+4. The same run builds the Microsoft Store package (`.msix`) as a workflow artifact. Upload it in Partner Center: see [docs/microsoft-store.md](docs/microsoft-store.md).
 
 ### Project layout
 
 ```
 src/                  Widget UI (plain HTML/CSS/JS, no bundler)
+msix/                 Microsoft Store package manifest and identity (docs/microsoft-store.md)
 statusline/           The live-feed relay (burnrate-statusline.exe) and settings.json editing
 src-tauri/src/
   main.rs             Window, commands, startup
@@ -101,6 +103,7 @@ src-tauri/src/
   live.rs             Live-feed records → limits and sessions
   plan_fit.rs         Window history and plan advice
   resume.rs           Reopening a session at reset
+  startup.rs          Start with Windows (Run key, or the Store package's startup task)
   updates.rs          Self-update from GitHub Releases
   usage.rs            Usage endpoint client (lenient parsing)
   credentials.rs      Reads Claude Code's sign-in (read-only)

@@ -9,8 +9,10 @@ mod live;
 mod plan_fit;
 mod projects;
 mod resume;
+mod startup;
 mod store;
 mod tray;
+#[cfg(not(feature = "store"))]
 mod updates;
 mod usage;
 
@@ -113,16 +115,21 @@ fn place_initial(window: &WebviewWindow, settings: &store::Settings) -> tauri::R
 }
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.show();
                 let _ = w.set_focus();
             }
         }))
-        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_notification::init());
+    // The Store build is updated by the Microsoft Store and starts through its package's
+    // startup task (see startup.rs), so it has neither plugin.
+    #[cfg(not(feature = "store"))]
+    let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None));
+    builder
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
             refresh_now,
@@ -172,6 +179,7 @@ fn main() {
 
             tauri::async_runtime::spawn(engine::run(app.handle().clone()));
             tauri::async_runtime::spawn(engine::watch_live(app.handle().clone()));
+            #[cfg(not(feature = "store"))]
             tauri::async_runtime::spawn(updates::run(app.handle().clone()));
             Ok(())
         })

@@ -8,6 +8,7 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "icons": "tauri icon app-icon.svg",
+    "msix": "node scripts/build-msix.mjs",
     "test": "node scripts/build-relay.mjs && cargo test --manifest-path statusline/Cargo.toml && cargo test --manifest-path src-tauri/Cargo.toml"
   },
   "devDependencies": {

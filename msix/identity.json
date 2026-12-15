@@ -1,0 +1,6 @@
+{
+  "_comment": "Paste these from Partner Center > your app > Product management > Product identity, after reserving the name. Empty values build a local test package.",
+  "identityName": "",
+  "publisher": "",
+  "publisherDisplayName": ""
+}
