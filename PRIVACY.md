@@ -7,6 +7,7 @@ Burnrate is a desktop widget that shows your Claude plan limits. It has no accou
 ## What Burnrate reads
 
 - **Claude Code's sign-in** (`~/.claude/.credentials.json`): only the access token, its expiry and your plan type. The token is never logged, stored elsewhere or sent anywhere except to Anthropic, as described below.
+- **Claude Code's profile** (`~/.claude.json`): only the signed-in account's email address, to show in the widget which account the limits belong to. It isn't stored or sent anywhere, and you can hide it with "Show account email" in the tray menu.
 - **Claude Code's session logs** (`~/.claude/projects/**/*.jsonl`): only token counts, timestamps, session ids and project folder names, to show usage per project. Message content is never stored or sent anywhere.
 - **Claude Code's statusline**, only if you turn on the live feed: plan limits, context usage, the model name and the project folder.
 

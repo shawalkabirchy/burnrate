@@ -41,6 +41,8 @@ pub fn build(app: &AppHandle, settings: &Settings) -> tauri::Result<()> {
     let refresh = MenuItem::with_id(app, "refresh", "Refresh now", true, None::<&str>)?;
     let on_top = CheckMenuItem::with_id(app, "on_top", "Always on top", true, settings.always_on_top, None::<&str>)?;
     let alerts = CheckMenuItem::with_id(app, "alerts", "Limit notifications", true, settings.alerts, None::<&str>)?;
+    let show_account =
+        CheckMenuItem::with_id(app, "show_account", "Show account email", true, settings.show_account, None::<&str>)?;
     let live = CheckMenuItem::with_id(app, "live_feed", "Live feed from Claude Code", true, settings.live_feed, None::<&str>)?;
     let autostart_on = crate::startup::is_enabled(app);
     let autostart = CheckMenuItem::with_id(app, "autostart", "Start with Windows", true, autostart_on, None::<&str>)?;
@@ -52,11 +54,11 @@ pub fn build(app: &AppHandle, settings: &Settings) -> tauri::Result<()> {
     let sep3 = PredefinedMenuItem::separator(app)?;
     // The Store build has no update items: the Microsoft Store updates it.
     let menu = if cfg!(feature = "store") {
-        Menu::with_items(app, &[&toggle, &refresh, &sep1, &live, &on_top, &alerts, &autostart, &sep3, &quit])?
+        Menu::with_items(app, &[&toggle, &refresh, &sep1, &live, &on_top, &alerts, &show_account, &autostart, &sep3, &quit])?
     } else {
         Menu::with_items(
             app,
-            &[&toggle, &refresh, &sep1, &live, &on_top, &alerts, &autostart, &sep2, &auto_update, &update, &sep3, &quit],
+            &[&toggle, &refresh, &sep1, &live, &on_top, &alerts, &show_account, &autostart, &sep2, &auto_update, &update, &sep3, &quit],
         )?
     };
     #[cfg(debug_assertions)]
@@ -66,8 +68,8 @@ pub fn build(app: &AppHandle, settings: &Settings) -> tauri::Result<()> {
     #[cfg(feature = "store")]
     app.manage(TrayItems { live: live.clone() });
 
-    let (on_top_item, alerts_item, autostart_item, live_item, auto_update_item) =
-        (on_top.clone(), alerts.clone(), autostart.clone(), live, auto_update.clone());
+    let (on_top_item, alerts_item, autostart_item, live_item, auto_update_item, account_item) =
+        (on_top.clone(), alerts.clone(), autostart.clone(), live, auto_update.clone(), show_account.clone());
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(ring_icon(None))
         .tooltip("Burnrate: loading…")
@@ -103,6 +105,11 @@ pub fn build(app: &AppHandle, settings: &Settings) -> tauri::Result<()> {
             "alerts" => {
                 let on = alerts_item.is_checked().unwrap_or(true);
                 update_settings(app, |s| s.alerts = on);
+            }
+            "show_account" => {
+                let on = account_item.is_checked().unwrap_or(true);
+                update_settings(app, |s| s.show_account = on);
+                app.state::<Shared>().wake.notify_one();
             }
             "autostart" => {
                 let want = autostart_item.is_checked().unwrap_or(false);

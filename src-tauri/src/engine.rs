@@ -92,6 +92,8 @@ pub struct Snapshot {
     pub status: &'static str,
     pub message: Option<String>,
     pub plan: Option<String>,
+    /// Email of the account Claude Code is signed in to; `None` when hidden or signed out.
+    pub account: Option<String>,
     pub updated_ms: Option<i64>,
     pub five_hour: Option<WindowView>,
     pub seven_day: Option<WindowView>,
@@ -119,6 +121,7 @@ impl Snapshot {
             status: "loading",
             message: None,
             plan: None,
+            account: None,
             updated_ms: None,
             five_hour: None,
             seven_day: None,
@@ -252,6 +255,7 @@ async fn tick(app: &AppHandle, poll: &mut Poller) -> Duration {
     // 3. Plan limits from the endpoint, when due. With current live data it's only
     //    needed now and then, for details the live feed doesn't carry.
     let creds = credentials::read();
+    let account = creds.as_ref().ok().and_then(|_| credentials::account_email());
     let (plan, tier) = match &creds {
         Ok(c) => {
             let (sub, rlt) = (c.plan.as_deref(), c.rate_limit_tier.as_deref());
@@ -371,6 +375,7 @@ async fn tick(app: &AppHandle, poll: &mut Poller) -> Duration {
             status,
             message,
             plan,
+            account: account.filter(|_| p.settings.show_account),
             updated_ms: p.last_ok_ms,
             resume_reset_ms: blocking_reset(five.as_ref(), week.as_ref()),
             five_hour: five,

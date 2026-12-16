@@ -122,6 +122,11 @@ function render() {
   plan.hidden = !snap.plan;
   plan.textContent = snap.plan || '';
 
+  const account = $('account');
+  account.hidden = !snap.account;
+  account.textContent = snap.account || '';
+  account.title = snap.account ? `Signed in to Claude Code as ${snap.account}` : '';
+
   const notice = $('notice');
   notice.hidden = !snap.message;
   notice.textContent = snap.message || '';

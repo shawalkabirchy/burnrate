@@ -17,11 +17,13 @@ pub struct Settings {
     pub live_feed: bool,
     /// Look for a new version on GitHub daily (see `updates.rs`).
     pub check_updates: bool,
+    /// Show the signed-in account's email in the panel (off for screenshots and screen sharing).
+    pub show_account: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { position: None, always_on_top: true, expanded: false, alerts: true, live_feed: false, check_updates: true }
+        Self { position: None, always_on_top: true, expanded: false, alerts: true, live_feed: false, check_updates: true, show_account: true }
     }
 }
 
