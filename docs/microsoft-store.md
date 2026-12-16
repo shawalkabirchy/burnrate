@@ -111,14 +111,12 @@ No account, no telemetry, open source
 
 ### Submission options: notes for certification
 
-The package uses three restricted capabilities, and certification asks why. Paste this:
+The package uses one restricted capability, runFullTrust, and certification asks why. (An earlier submission also asked for unvirtualizedResources; the Store refused it on 2026-12-16 and the package no longer uses it.) Paste this:
 
 ```
 Burnrate is a desktop widget (Tauri/Rust, full trust) for developers who use Claude Code, Anthropic's command-line tool.
 
 runFullTrust: it is a Win32 desktop app.
-
-unvirtualizedResources (FileSystemWriteVirtualization and RegistryWriteVirtualization disabled): Burnrate works with Claude Code's real files. With the user's consent (the "Live feed" option in the tray menu, off by default) it sets the statusLine entry in %USERPROFILE%\.claude\settings.json so Claude Code runs Burnrate's relay (burnrate-statusline.exe, exposed through an app execution alias). The relay is started by Claude Code, outside Burnrate, and writes small status files to %APPDATA%\dev.burnrate.widget, which the widget reads; both must see the same real folder. The "Reopen at reset" feature starts Claude Code in a terminal, which must run against the user's real AppData, not a virtualized copy. Burnrate also shares this folder with its non-Store version, so users who switch keep their settings.
 
 How to test: the app needs Claude Code (https://docs.claude.com/en/docs/claude-code) signed in with a Claude Pro or Max plan. Without it, the widget shows "Sign in to Claude Code" and the tray menu still works. Network use: only api.anthropic.com, to read the signed-in user's plan usage. Source: https://github.com/shawalkabirchy/burnrate
 ```

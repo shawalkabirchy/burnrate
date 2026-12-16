@@ -9,9 +9,8 @@
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
-  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap3 uap5 desktop desktop6 rescap">
+  IgnorableNamespaces="uap uap3 uap5 desktop rescap">
 
   <Identity Name="{{IDENTITY_NAME}}" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="x64" />
 
@@ -21,16 +20,14 @@
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>Claude plan limits on your desktop</Description>
     <!--
-      Burnrate works on the real files of Claude Code: its sign-in and settings.json in
-      ~/.claude, its own data in %APPDATA%\dev.burnrate.widget (shared with the statusline
-      relay), and the Claude Code sessions it reopens. So writes are not virtualized.
+      Writes stay virtualized (the Store refused unvirtualizedResources). That is enough:
+      ~/.claude is outside AppData, so Claude Code's sign-in and settings.json are the real
+      files, and the statusline relay runs through the package's alias, so it sees the same
+      virtualized %APPDATA%\dev.burnrate.widget as the widget.
     -->
-    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
-    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
   </Properties>
 
   <Dependencies>
-    <!-- 19041 (Windows 10 2004): the first that honors the virtualization switches above. -->
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
 
@@ -71,6 +68,5 @@
   <Capabilities>
     <Capability Name="internetClient" />
     <rescap:Capability Name="runFullTrust" />
-    <rescap:Capability Name="unvirtualizedResources" />
   </Capabilities>
 </Package>
